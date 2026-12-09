@@ -4,6 +4,8 @@ from django.conf import settings
 
 
 def show_toolbar(request):
+    if request.path in ("/bench/", "/sample.html"):
+        return False
     if not settings.DEBUG:
         return False
     address = request.META.get("REMOTE_ADDR")

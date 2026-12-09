@@ -13,3 +13,4 @@ media/**
 *.zip
 .idea
 .vscode
+uploads/
