@@ -53,12 +53,20 @@ services:
     <<: *worker
     command: celery -A application beat -l INFO
 
+  echo:
+    build: .
+    command: gunicorn --bind 0.0.0.0:8081 --workers 2 echo:application
+    ports:
+      - "127.0.0.1:8081:8081"
+
   web:
+    ports:
+      - "127.0.0.1:8080:8000"
     build: .
     env_file: .env.docker
     environment:
       DJANGO_DEBUG_TOOLBAR_PROXY_HOST: nginx
-    command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput && python manage.py runserver 0.0.0.0:8000"
+    command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput && exec gunicorn -c gunicorn.conf.py"
     depends_on:
       redis:
         condition: service_healthy
