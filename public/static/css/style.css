@@ -29,6 +29,30 @@ body {
   overflow-wrap: anywhere;
 }
 
+.badge {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#page-title {
+  overflow-wrap: anywhere;
+}
+
+.header-user {
+  min-width: 0;
+  max-width: min(100%, 20rem);
+}
+
+.header-user .avatar-small {
+  flex-shrink: 0;
+}
+
+.header-user-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .form-page {
   max-width: 640px;
 }
