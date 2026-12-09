@@ -1,0 +1,2 @@
+X-Cache: MISS
+X-Cache: HIT

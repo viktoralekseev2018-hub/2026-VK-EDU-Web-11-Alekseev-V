@@ -74,3 +74,9 @@ curl -d 'name=Anna&name=Ivan&empty=' 'http://localhost:8081/?id=1&id=2'
 ~~~sh
 curl -i 'http://localhost/bench/cached/?test=1'
 ~~~
+
+## Нагрузочная проверка
+
+В Linux или WSL установите apache2-utils и curl. Из корня проекта выполните sh bench/run.sh.
+Скрипт сверяет тела ответов, прогревает кеш и обновляет файлы в bench/results.
+[Результаты и сравнение](bench/README.md).
