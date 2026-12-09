@@ -16,7 +16,7 @@
       <p class="publication-text">{{ question.text }}</p>
       <p class="small text-secondary">{{ question.author.profile.nickname|default:question.author.get_full_name|default:question.author.username }} · <time datetime="{{ question.created_at|date:'c' }}">{{ question.created_at|date:'d.m.Y H:i' }}</time></p>
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <a href="{{ question.get_absolute_url }}#answers">Ответов: {{ question.answers_count }}</a>
+        <a href="{{ question.get_absolute_url }}#answers">Ответов: <span data-count>{{ question.answers_count }}</span></a>
         <span class="small">Теги:</span>
         {% include 'questions/includes/tags.html' with tags=question.tags.all %}
       </div>

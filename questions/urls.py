@@ -4,6 +4,8 @@ from . import ajax, views
 
 app_name = "questions"
 urlpatterns = [
+    path("ajax/token/", views.connection_token, name="token"),
+    path("ajax/question/<int:question_id>/answer/<int:answer_id>/", views.answer_card, name="answer_card"),
     path("", views.index, name="index"),
     path("hot/", views.hot, name="hot"),
     path("tag/<str:tag>/", views.tag, name="tag"),

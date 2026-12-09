@@ -1,3 +1,5 @@
+import requests
+from django.conf import settings
 from celery import shared_task
 from django.core.cache import cache
 from django.core.mail import send_mail
@@ -25,3 +27,16 @@ def notify_author(answer_id, link):
             f"{answer.question.title}\n\n{answer.author.username}: {answer.text}\n\n{link}",
             None, [answer.question.author.email],
         )
+
+
+@shared_task(autoretry_for=(requests.RequestException,), retry_backoff=True, max_retries=4)
+def publish_answer(question_id, answer_id):
+    response = requests.post(
+        settings.CENTRIFUGO_API_URL,
+        headers={"X-API-Key": settings.CENTRIFUGO_API_KEY},
+        json={"channel": f"question:{question_id}", "data": {"id": answer_id}},
+        timeout=5,
+    )
+    response.raise_for_status()
+    if "error" in response.json():
+        raise requests.RequestException(str(response.json()["error"]))

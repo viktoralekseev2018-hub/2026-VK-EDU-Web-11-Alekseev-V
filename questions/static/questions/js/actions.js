@@ -28,9 +28,10 @@ async function sendAction(form, data) {
   }
 }
 
-document.querySelectorAll("[data-vote-form]").forEach((form) => {
-  const buttons = [...form.querySelectorAll("button")];
-  form.addEventListener("submit", async (event) => {
+document.addEventListener("submit", async (event) => {
+    const form = event.target;
+    if (!form.matches("[data-vote-form]")) return;
+    const buttons = [...form.querySelectorAll("button")];
     event.preventDefault();
     const clicked = event.submitter;
     if (!clicked || clicked.disabled) return;
@@ -50,13 +51,13 @@ document.querySelectorAll("[data-vote-form]").forEach((form) => {
       button.title = selected ? `Нажмите ещё раз, чтобы снять ${label}` : `Поставить ${label}`;
       button.disabled = false;
     });
-  });
 });
 
-const correctForms = [...document.querySelectorAll("[data-correct-form]")];
-correctForms.forEach((form) => {
-  const checkbox = form.querySelector('input[type="checkbox"]');
-  checkbox.addEventListener("change", async () => {
+document.addEventListener("change", async (event) => {
+    const checkbox = event.target;
+    const form = checkbox.closest("[data-correct-form]");
+    if (!form) return;
+    const correctForms = [...document.querySelectorAll("[data-correct-form]")];
     const selected = checkbox.checked;
     const controls = correctForms.map((item) => item.querySelector('input[type="checkbox"]'));
     controls.forEach((control) => { control.disabled = true; });
@@ -71,5 +72,4 @@ correctForms.forEach((form) => {
       }
     }
     controls.forEach((control) => { control.disabled = false; });
-  });
 });

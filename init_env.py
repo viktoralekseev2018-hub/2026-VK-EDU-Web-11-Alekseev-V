@@ -9,7 +9,8 @@ for key, value in defaults.items():
     if not value:
         defaults[key] = token_urlsafe(48)
 
-docker = dict(defaults, POSTGRES_HOST="db", REDIS_HOST="redis", EMAIL_HOST="maildev")
+docker = dict(defaults, POSTGRES_HOST="db", REDIS_HOST="redis", EMAIL_HOST="maildev",
+              CENTRIFUGO_API_URL="http://centrifugo:8000/api/publish")
 for name, config in [(".env.local", defaults), (".env.docker", docker)]:
     path = root / name
     old = path.read_text(encoding="utf-8") if path.exists() else ""

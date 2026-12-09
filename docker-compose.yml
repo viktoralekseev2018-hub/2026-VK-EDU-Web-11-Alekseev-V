@@ -12,6 +12,15 @@ services:
       timeout: 5s
       retries: 20
 
+  centrifugo:
+    image: centrifugo/centrifugo:v6.2.3
+    env_file: .env.docker
+    command: centrifugo -c /centrifugo/config.json
+    volumes:
+      - ./centrifugo.json:/centrifugo/config.json:ro
+    ports:
+      - "127.0.0.1:8001:8000"
+
   maildev:
     image: maildev/maildev:2.2.1
     ports:
