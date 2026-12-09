@@ -1,4 +1,8 @@
+import re
 from datetime import timedelta
+
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchQuery, SearchVector
 
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
@@ -44,6 +48,10 @@ class Tag(models.Model):
         return reverse("questions:tag", args=[self.name])
 
 
+def search_document():
+    return SearchVector("title", "text", config="simple")
+
+
 class QuestionQuerySet(models.QuerySet):
     def cards(self, user=None):
         return self.select_related("author__profile").prefetch_related("tags").annotate(
@@ -69,8 +77,13 @@ class QuestionQuerySet(models.QuerySet):
     def search(self, query):
         if not query:
             return self
-        tagged = Tag.objects.filter(questions=OuterRef("pk"), name__icontains=query)
-        return self.filter(Q(title__icontains=query) | Q(text__icontains=query) | models.Exists(tagged))
+        words = re.findall(r"\w+", query.lower())
+        if not words:
+            return self.none()
+        terms = " & ".join(word + ":*" for word in words)
+        return self.alias(document=search_document()).filter(
+            document=SearchQuery(terms, config="simple", search_type="raw")
+        )
 
     def top_authors(self):
         now = timezone.now()
@@ -102,6 +115,7 @@ class Question(Publication):
     objects = QuestionQuerySet.as_manager()
 
     class Meta:
+        indexes = [GinIndex(search_document(), name="question_search_gin")]
         verbose_name = "вопрос"
         verbose_name_plural = "вопросы"
 

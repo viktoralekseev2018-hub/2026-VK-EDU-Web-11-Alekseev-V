@@ -7,7 +7,11 @@
     </a>
     <form class="search-form d-flex gap-2 flex-grow-1" action="{% url 'questions:index' %}" method="get" role="search">
       <label class="visually-hidden" for="search">Поиск вопросов</label>
-      <input class="form-control" id="search" name="q" type="search" placeholder="Поиск вопросов" maxlength="100" value="{{ search_query|default:'' }}">
+      <div class="position-relative flex-grow-1" style="min-width:0">
+      <input autocomplete="off" data-url="{% url 'questions:suggestions' %}" class="form-control" id="search" name="q" type="search" placeholder="Поиск вопросов" maxlength="100" value="{{ search_query|default:'' }}">
+      <div id="suggestions" class="list-group position-absolute top-100 w-100 shadow z-3" aria-live="polite" hidden></div>
+      </div>
+      <script defer src="{% static 'questions/js/search.js' %}"></script>
       <button class="btn btn-outline-secondary" type="submit">Найти</button>
     </form>
     {% if user.is_authenticated %}

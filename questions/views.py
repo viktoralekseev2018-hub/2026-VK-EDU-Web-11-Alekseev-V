@@ -94,3 +94,10 @@ def answer_card(request, question_id, answer_id):
                                .select_related("question"), pk=answer_id)
     return render(request, "questions/includes/answer_card.html",
                   {"answer": answer, "question": answer.question})
+
+
+@require_GET
+def suggestions(request):
+    query = request.GET.get("q", "").strip()[:100]
+    items = Question.objects.search(query).newest().only("title")[:7] if query else []
+    return JsonResponse({"items": [{"title": q.title, "url": q.get_absolute_url()} for q in items]})
