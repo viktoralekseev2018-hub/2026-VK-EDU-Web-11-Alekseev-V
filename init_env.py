@@ -1,16 +1,23 @@
-"""Создать конфигурации для разработки из .env.example."""
+"""Создать конфигурации или дополнить их без замены существующих значений."""
 from pathlib import Path
 from secrets import token_urlsafe
 
 root = Path(__file__).resolve().parent
-example = (root / ".env.example").read_text(encoding="utf-8")
-local = root / ".env.local"
-docker = root / ".env.docker"
-if local.exists() or docker.exists():
-    raise SystemExit("Конфигурация уже существует. Для изменений откройте файлы .env вручную.")
+defaults = dict(line.split("=", 1) for line in (root / ".env.example").read_text(
+    encoding="utf-8").splitlines() if line and not line.startswith("#"))
+for key, value in defaults.items():
+    if not value:
+        defaults[key] = token_urlsafe(48)
 
-config = example.replace("DJANGO_SECRET_KEY=\n", f"DJANGO_SECRET_KEY={token_urlsafe(48)}\n")
-config = config.replace("POSTGRES_PASSWORD=\n", f"POSTGRES_PASSWORD={token_urlsafe(32)}\n")
-local.write_text(config, encoding="utf-8")
-docker.write_text(config.replace("POSTGRES_HOST=127.0.0.1", "POSTGRES_HOST=db"), encoding="utf-8")
-print("Созданы .env.local и .env.docker.")
+docker = dict(defaults, POSTGRES_HOST="db", REDIS_HOST="redis")
+for name, config in [(".env.local", defaults), (".env.docker", docker)]:
+    path = root / name
+    old = path.read_text(encoding="utf-8") if path.exists() else ""
+    existing = {line.partition("=")[0].strip() for line in old.splitlines()}
+    with path.open("a", encoding="utf-8") as file:
+        if old and not old.endswith("\n"):
+            file.write("\n")
+        for key, value in config.items():
+            if key not in existing:
+                print(f"{key}={value}", file=file)
+    print(f"Проверен {name}")

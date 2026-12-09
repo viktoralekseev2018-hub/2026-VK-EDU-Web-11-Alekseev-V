@@ -12,6 +12,32 @@ services:
       timeout: 5s
       retries: 20
 
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  worker: &worker
+    build: .
+    env_file: .env.docker
+    command: celery -A application worker -l INFO -c 2
+    volumes:
+      - .:/app
+    depends_on:
+      web:
+        condition: service_healthy
+
+  beat:
+    <<: *worker
+    command: celery -A application beat -l INFO
+
   web:
     build: .
     env_file: .env.docker
@@ -19,6 +45,8 @@ services:
       DJANGO_DEBUG_TOOLBAR_PROXY_HOST: nginx
     command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput && python manage.py runserver 0.0.0.0:8000"
     depends_on:
+      redis:
+        condition: service_healthy
       db:
         condition: service_healthy
     healthcheck:
@@ -27,6 +55,7 @@ services:
       timeout: 3s
       retries: 20
     volumes:
+      - .:/app
       - media_data:/app/media
       - static_data:/app/static
 
@@ -44,5 +73,6 @@ services:
 
 volumes:
   pg_data:
+  redis_data:
   media_data:
   static_data:
