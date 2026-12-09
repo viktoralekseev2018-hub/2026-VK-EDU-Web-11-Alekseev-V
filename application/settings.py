@@ -91,3 +91,39 @@ STATIC_ROOT = BASE_DIR / "static"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+REDIS_HOST = os.getenv("REDIS_HOST", "127.0.0.1")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+REDIS_URL = f"redis://{REDIS_HOST}:{REDIS_PORT}"
+REDIS_CACHE_DB = int(os.getenv("REDIS_CACHE_DB", "0"))
+REDIS_BROKER_DB = int(os.getenv("REDIS_BROKER_DB", "1"))
+REDIS_BEAT_DB = int(os.getenv("REDIS_BEAT_DB", "2"))
+REDIS_RESULT_DB = int(os.getenv("REDIS_RESULT_DB", "3"))
+
+CACHES = {"default": {
+    "BACKEND": "django_redis.cache.RedisCache",
+    "LOCATION": f"{REDIS_URL}/{REDIS_CACHE_DB}",
+    "OPTIONS": {"CLIENT_CLASS": "django_redis.client.DefaultClient", "IGNORE_EXCEPTIONS": True},
+    "TIMEOUT": 600,
+}}
+CELERY_BROKER_URL = f"{REDIS_URL}/{REDIS_BROKER_DB}"
+CELERY_RESULT_BACKEND = f"{REDIS_URL}/{REDIS_RESULT_DB}"
+CELERY_BEAT_SCHEDULER = "redbeat.RedBeatScheduler"
+CELERY_REDBEAT_REDIS_URL = f"{REDIS_URL}/{REDIS_BEAT_DB}"
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    name: {"task": f"questions.tasks.{name}", "schedule": int(os.getenv("SIDEBAR_REFRESH_SECONDS", "300"))}
+    for name in ("refresh_popular_tags", "refresh_best_members")
+}
+
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = os.getenv("EMAIL_HOST", "127.0.0.1")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "1025"))
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "0") == "1"
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "askspace@example.test")
+EMAIL_TIMEOUT = 10
+
+CENTRIFUGO_SECRET = os.environ["CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY"]
+CENTRIFUGO_API_KEY = os.environ["CENTRIFUGO_HTTP_API_KEY"]
+CENTRIFUGO_API_URL = os.environ["CENTRIFUGO_API_URL"]
+CENTRIFUGO_WS_PORT = int(os.getenv("CENTRIFUGO_WS_PORT", "8001"))

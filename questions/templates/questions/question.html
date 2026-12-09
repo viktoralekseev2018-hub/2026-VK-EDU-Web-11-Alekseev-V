@@ -1,14 +1,21 @@
 {% extends 'core/base.html' %}
 {% block title %}{{ question.title }}{% endblock %}
 {% block content %}
+  {% load static %}
+  <script defer src="{% static 'questions/js/centrifuge.js' %}"></script>
+  <script defer src="{% static 'questions/js/live.js' %}"></script>
   {% include 'questions/includes/question_card.html' with detail=True %}
   <section class="mt-4" id="answers" aria-labelledby="answers-title">
-    <h2 class="h4 mb-3" id="answers-title">Ответы ({{ question.answers_count }})</h2>
+    <h2 class="h4 mb-3" id="answers-title">Ответы (<span data-count>{{ question.answers_count }}</span>)</h2>
+    <div id="answer-list" data-question="{{ question.pk }}" data-page="{{ page_obj.number }}"
+         data-port="{{ ws_port }}" data-token="{% url 'questions:token' %}"
+         data-card="{% url 'questions:answer_card' question.pk 0 %}">
     {% for answer in page_obj %}
       {% include 'questions/includes/answer_card.html' %}
     {% empty %}
-      <p>Ответов пока нет.</p>
+      <p id="no-answers">Ответов пока нет.</p>
     {% endfor %}
+    </div>
     {% include 'core/includes/pagination.html' with pagination_label='ответов' anchor='#answers' %}
   </section>
   <section class="form-page mt-4" aria-labelledby="answer-form-title">

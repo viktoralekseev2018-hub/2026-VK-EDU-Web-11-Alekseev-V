@@ -1,3 +1,10 @@
+import re
+from datetime import timedelta
+
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchQuery, SearchVector
+
+from dateutil.relativedelta import relativedelta
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -21,7 +28,9 @@ def vote_value(model, foreign_key, user):
 
 class TagQuerySet(models.QuerySet):
     def popular(self):
-        return self.annotate(count=Count("questions")).order_by("-count", "name")[:8]
+        now = timezone.now()
+        return (self.filter(questions__created_at__range=(now - relativedelta(months=3), now))
+                .annotate(count=Count("questions")).order_by("-count", "name")[:10])
 
 
 class Tag(models.Model):
@@ -37,6 +46,10 @@ class Tag(models.Model):
 
     def get_absolute_url(self):
         return reverse("questions:tag", args=[self.name])
+
+
+def search_document():
+    return SearchVector("title", "text", config="simple")
 
 
 class QuestionQuerySet(models.QuerySet):
@@ -64,11 +77,27 @@ class QuestionQuerySet(models.QuerySet):
     def search(self, query):
         if not query:
             return self
-        tagged = Tag.objects.filter(questions=OuterRef("pk"), name__icontains=query)
-        return self.filter(Q(title__icontains=query) | Q(text__icontains=query) | models.Exists(tagged))
+        words = re.findall(r"\w+", query.lower())
+        if not words:
+            return self.none()
+        terms = " & ".join(word + ":*" for word in words)
+        return self.alias(document=search_document()).filter(
+            document=SearchQuery(terms, config="simple", search_type="raw")
+        )
 
     def top_authors(self):
-        return self.values("author__username").annotate(total=Count("pk")).order_by("-total", "author__username")[:5]
+        now = timezone.now()
+        period = (now - timedelta(days=7), now)
+        scores = {}
+        # Считаем отдельно, чтобы JOIN вопросов и ответов не умножал голоса.
+        for posts, votes in ((self, "questionlike"), (Answer.objects, "answerlike")):
+            rows = (posts.filter(created_at__range=period).values("author__username")
+                    .annotate(score=Sum(f"{votes}__value", default=0)))
+            for row in rows:
+                name = row["author__username"]
+                scores[name] = scores.get(name, 0) + row["score"]
+        names = sorted(scores, key=lambda name: (-scores[name], name))[:10]
+        return [{"name": name, "rating": scores[name]} for name in names]
 
 
 class Publication(models.Model):
@@ -86,6 +115,7 @@ class Question(Publication):
     objects = QuestionQuerySet.as_manager()
 
     class Meta:
+        indexes = [GinIndex(search_document(), name="question_search_gin")]
         verbose_name = "вопрос"
         verbose_name_plural = "вопросы"
 

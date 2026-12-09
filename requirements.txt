@@ -7,3 +7,11 @@ Faker==40.63.0
 psycopg[binary]==3.3.9
 django-debug-toolbar==8.0.0
 Pillow==13.0.0
+packaging>=24.0
+celery==5.7.0
+redis==8.2.0
+django-redis==7.0.0
+celery-redbeat==2.4.2
+python-dateutil==2.9.0.post0
+PyJWT==2.15.1
+requests==2.34.2
