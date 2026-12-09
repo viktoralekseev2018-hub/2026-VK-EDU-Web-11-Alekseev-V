@@ -66,8 +66,9 @@ if DEBUG:
     INSTALLED_APPS.append("debug_toolbar")
     MIDDLEWARE.insert(1, "debug_toolbar.middleware.DebugToolbarMiddleware")
     INTERNAL_IPS = ["127.0.0.1", "::1"]
+    DEBUG_TOOLBAR_PROXY_HOST = os.getenv("DJANGO_DEBUG_TOOLBAR_PROXY_HOST", "")
     DEBUG_TOOLBAR_CONFIG = {
-        "SHOW_TOOLBAR_CALLBACK": "debug_toolbar.middleware.show_toolbar_with_docker",
+        "SHOW_TOOLBAR_CALLBACK": "application.toolbar.show_toolbar",
         "SHOW_COLLAPSED": True,
     }
 LOGIN_URL = "core:login"

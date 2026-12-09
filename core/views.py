@@ -16,6 +16,11 @@ class SignInView(LoginView):
     template_name = "core/login.html"
     authentication_form = LoginForm
 
+    def post(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            return redirect("core:login")
+        return super().post(request, *args, **kwargs)
+
 
 @require_http_methods(["GET", "POST"])
 def signup(request):
@@ -40,8 +45,13 @@ def logout(request):
 @require_http_methods(["GET", "POST"])
 def profile(request):
     instance = getattr(request.user, "profile", None) or Profile(user=request.user)
-    data = request.POST if request.method == "POST" else None
-    form = ProfileForm(data, request.FILES, user=request.user, instance=instance)
+    is_post = request.method == "POST"
+    form = ProfileForm(
+        data=request.POST if is_post else None,
+        files=request.FILES if is_post else None,
+        user=request.user,
+        instance=instance,
+    )
     avatar_url = instance.avatar_url
     # При ошибке показываем сохранённый аватар, а не ещё не записанный файл.
     if form.is_valid():

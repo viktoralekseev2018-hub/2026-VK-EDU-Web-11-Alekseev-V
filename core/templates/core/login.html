@@ -3,7 +3,16 @@
 {% block content %}
   <div class="form-page">
     <h1 class="h2 mb-4" id="page-title">Вход</h1>
-    {% include 'core/includes/form.html' with submit_label='Войти' %}
-    <p class="mt-3">Нет аккаунта? <a href="{% url 'core:signup' %}">Зарегистрироваться</a></p>
+    {% if user.is_authenticated %}
+      <p>Вы вошли как <strong>{{ user.get_username }}</strong>.</p>
+      <form method="post" action="{% url 'core:logout' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button class="btn btn-primary" type="submit">Выйти</button>
+      </form>
+    {% else %}
+      {% include 'core/includes/form.html' with submit_label='Войти' %}
+      <p class="mt-3">Нет аккаунта? <a href="{% url 'core:signup' %}">Зарегистрироваться</a></p>
+    {% endif %}
   </div>
 {% endblock %}

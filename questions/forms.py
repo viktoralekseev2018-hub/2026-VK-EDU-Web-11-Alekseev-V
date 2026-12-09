@@ -1,5 +1,7 @@
 from django import forms
+from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Sum
 
 from core.forms import BootstrapFields
 from .models import Answer, Question, Tag
@@ -54,7 +56,21 @@ class AnswerForm(BootstrapFields, forms.ModelForm):
 
 
 class VoteForm(forms.Form):
-    value = forms.TypedChoiceField(choices=[(-1, "Дизлайк"), (1, "Лайк")], coerce=int)
+    value = forms.TypedChoiceField(choices=[(-1, "Дизлайк"), (0, "Без оценки"), (1, "Лайк")], coerce=int)
+
+    @transaction.atomic
+    def save(self, *, user, target_id, model, vote_model, relation):
+        if not model.objects.select_for_update().filter(pk=target_id).exists():
+            return None
+
+        target = {f"{relation}_id": target_id}
+        votes = vote_model.objects.filter(**target)
+        value = self.cleaned_data["value"]
+        if value == 0:
+            votes.filter(user=user).delete()
+        else:
+            votes.update_or_create(user=user, **target, defaults={"value": value})
+        return {"rating": votes.aggregate(total=Sum("value", default=0))["total"], "my_vote": value}
 
 
 class CorrectAnswerForm(forms.Form):
@@ -62,3 +78,28 @@ class CorrectAnswerForm(forms.Form):
     answer_id = forms.IntegerField(min_value=1, max_value=2**63 - 1)
     selected = forms.TypedChoiceField(choices=[("0", "Снять"), ("1", "Отметить")],
                                       coerce=lambda value: value == "1")
+
+    def __init__(self, *args, user, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.errors:
+            return cleaned
+
+        question = Question.objects.select_for_update().filter(pk=cleaned["question_id"]).first()
+        if question is None:
+            raise ValidationError("Вопрос не найден.", code="not_found")
+        if question.author_id != self.user.pk:
+            raise ValidationError("Правильный ответ может выбрать только автор вопроса.", code="forbidden")
+        answer = question.answers.select_for_update().filter(pk=cleaned["answer_id"]).first()
+        if answer is None:
+            raise ValidationError("У этого вопроса нет такого ответа.", code="not_found")
+        cleaned["answer"] = answer
+        return cleaned
+
+    def save(self):
+        answer = self.cleaned_data["answer"]
+        selected = self.cleaned_data["selected"]
+        return {"answer_id": answer.pk, "selected": selected, "cleared": answer.set_correct(selected)}

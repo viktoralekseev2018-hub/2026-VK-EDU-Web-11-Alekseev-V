@@ -47,14 +47,19 @@ class QuestionQuerySet(models.QuerySet):
             my_vote=vote_value(QuestionLike, "question_id", user),
         )
 
-    def newest(self, user=None):
-        return self.cards(user).order_by("-created_at", "-pk")
+    def newest(self):
+        return self.order_by("-created_at", "-pk")
 
-    def popular(self, user=None):
-        return self.cards(user).order_by("-rating", "-pk")
+    def popular(self):
+        return self.annotate(rating=related_total(QuestionLike, "question_id", Sum("value"))).order_by("-rating", "-pk")
 
-    def by_tag(self, tag, user=None):
-        return self.newest(user).filter(tags=tag)
+    def by_tag(self, tag):
+        return self.filter(tags=tag).popular()
+
+    def cards_in_order(self, ids, user=None):
+        ids = list(ids)
+        cards = self.cards(user).in_bulk(ids)
+        return [cards[pk] for pk in ids if pk in cards]
 
     def search(self, query):
         if not query:
@@ -107,9 +112,30 @@ class Answer(Publication):
     class Meta:
         verbose_name = "ответ"
         verbose_name_plural = "ответы"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["question"],
+                condition=Q(is_correct=True),
+                name="one_correct_answer_per_question",
+                violation_error_message="У вопроса уже есть правильный ответ.",
+            ),
+        ]
 
     def __str__(self):
         return self.text[:80]
+
+    def set_correct(self, selected):
+        """Изменяет отметки после блокировки вопроса в транзакции."""
+        cleared = []
+        if selected:
+            previous = Answer.objects.filter(question_id=self.question_id, is_correct=True).exclude(pk=self.pk)
+            cleared = list(previous.values_list("pk", flat=True))
+            if cleared:
+                previous.update(is_correct=False)
+        if self.is_correct != selected:
+            self.is_correct = selected
+            self.save(update_fields=["is_correct"])
+        return cleared
 
     def url_on_page(self, per_page):
         earlier = Q(created_at__lt=self.created_at) | Q(created_at=self.created_at, pk__lt=self.pk)

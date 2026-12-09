@@ -6,29 +6,32 @@ from core.pagination import paginate
 from .forms import AnswerForm, AskForm
 from .models import Answer, Question, Tag
 
-ANSWERS_PER_PAGE = 5
+QUESTIONS_PER_PAGE = 20
+ANSWERS_PER_PAGE = 30
 
 
 def question_list(request, queryset, template, **context):
     query = request.GET.get("q", "").strip()[:100]
-    page = paginate(queryset.search(query), request)
+    ids = queryset.search(query).values_list("pk", flat=True)
+    page = paginate(ids, request, per_page=QUESTIONS_PER_PAGE)
+    page.object_list = Question.objects.cards_in_order(page.object_list, request.user)
     return render(request, template, {"page_obj": page, "search_query": query, **context})
 
 
 @require_GET
 def index(request):
-    return question_list(request, Question.objects.newest(request.user), "questions/index.html", list_mode="new")
+    return question_list(request, Question.objects.newest(), "questions/index.html", list_mode="new")
 
 
 @require_GET
 def hot(request):
-    return question_list(request, Question.objects.popular(request.user), "questions/hot.html", list_mode="hot")
+    return question_list(request, Question.objects.popular(), "questions/hot.html", list_mode="hot")
 
 
 @require_GET
 def tag(request, tag):
     selected = get_object_or_404(Tag, name=tag)
-    return question_list(request, Question.objects.by_tag(selected, request.user), "questions/tag.html",
+    return question_list(request, Question.objects.by_tag(selected), "questions/tag.html",
                          tag_name=selected.name)
 
 

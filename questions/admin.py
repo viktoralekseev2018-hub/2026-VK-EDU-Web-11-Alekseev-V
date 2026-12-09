@@ -1,12 +1,42 @@
 from django import forms
 from django.contrib import admin
 from django.db.models import Exists, OuterRef
+from django.forms.models import BaseInlineFormSet
 
 from .models import Answer, AnswerLike, Question, QuestionLike, Tag
 
 
+class AnswerInlineFormSet(BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+
+        marked = sum(
+            bool(form.cleaned_data.get("is_correct") and not form.cleaned_data.get("DELETE"))
+            for form in self.forms
+        )
+        if self.instance.pk:
+            Question.objects.select_for_update().get(pk=self.instance.pk)
+            edited_ids = [form.instance.pk for form in self.initial_forms if form.instance.pk]
+            marked += self.instance.answers.filter(is_correct=True).exclude(pk__in=edited_ids).count()
+        if marked > 1:
+            raise forms.ValidationError("Отметьте только один правильный ответ.")
+
+    def save(self, commit=True):
+        if commit and self.instance.pk:
+            cleared_ids = [
+                form.instance.pk for form in self.initial_forms
+                if form.cleaned_data.get("DELETE") or not form.cleaned_data.get("is_correct")
+            ]
+            # Сначала снимаем старую отметку, чтобы сохранить новую при любом порядке строк.
+            self.instance.answers.filter(pk__in=cleared_ids, is_correct=True).update(is_correct=False)
+        return super().save(commit=commit)
+
+
 class AnswerInline(admin.TabularInline):
     model = Answer
+    formset = AnswerInlineFormSet
     extra = 0
 
     # Поле ID сохраняет проверку ForeignKey без отдельных запросов за подписями.
@@ -29,8 +59,22 @@ class QuestionAdmin(admin.ModelAdmin):
     inlines = [AnswerInline]
 
 
+class AnswerAdminForm(forms.ModelForm):
+    class Meta:
+        model = Answer
+        fields = "__all__"
+
+    def clean(self):
+        cleaned = super().clean()
+        question = cleaned.get("question")
+        if question and cleaned.get("is_correct"):
+            Question.objects.select_for_update().get(pk=question.pk)
+        return cleaned
+
+
 @admin.register(Answer)
 class AnswerAdmin(admin.ModelAdmin):
+    form = AnswerAdminForm
     list_display = ("id", "text_preview", "question", "author", "is_correct")
     search_fields = ("text", "question__title", "author__username")
     list_filter = ("is_correct", "created_at")

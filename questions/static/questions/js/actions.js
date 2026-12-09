@@ -32,9 +32,12 @@ document.querySelectorAll("[data-vote-form]").forEach((form) => {
   const buttons = [...form.querySelectorAll("button")];
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const clicked = event.submitter;
+    if (!clicked || clicked.disabled) return;
+
     const data = new FormData(form);
-    data.set("value", event.submitter.value);
     const previous = buttons.find((button) => button.getAttribute("aria-pressed") === "true");
+    data.set("value", clicked === previous ? "0" : clicked.value);
     buttons.forEach((button) => { button.disabled = true; });
     const result = await sendAction(form, data);
     if (result.rating !== undefined) {
@@ -43,7 +46,9 @@ document.querySelectorAll("[data-vote-form]").forEach((form) => {
     buttons.forEach((button) => {
       const selected = result.my_vote === undefined ? button === previous : Number(button.value) === result.my_vote;
       button.setAttribute("aria-pressed", String(selected));
-      button.disabled = selected;
+      const label = button.value === "1" ? "лайк" : "дизлайк";
+      button.title = selected ? `Нажмите ещё раз, чтобы снять ${label}` : `Поставить ${label}`;
+      button.disabled = false;
     });
   });
 });

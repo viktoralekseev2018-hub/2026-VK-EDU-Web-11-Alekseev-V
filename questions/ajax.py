@@ -1,7 +1,6 @@
 from functools import wraps
 
 from django.db import transaction
-from django.db.models import Sum
 from django.http import JsonResponse
 from django.shortcuts import resolve_url
 
@@ -22,31 +21,23 @@ def json_post(view):
 
 
 def invalid_form(form):
-    return JsonResponse({"error": "Проверьте параметры запроса.", "fields": form.errors.get_json_data()},
-                        status=400)
+    errors = form.errors.get_json_data()
+    common = errors.get("__all__", [])
+    if common:
+        error = common[0]
+        status = {"forbidden": 403, "not_found": 404}.get(error["code"], 400)
+        return JsonResponse({"error": error["message"], "fields": errors}, status=status)
+    return JsonResponse({"error": "Проверьте параметры запроса.", "fields": errors}, status=400)
 
 
-@transaction.atomic
 def change_vote(request, target_id, model, vote_model, relation):
     form = VoteForm(request.POST)
     if not form.is_valid():
         return invalid_form(form)
-    target = model.objects.select_for_update().filter(pk=target_id).first()
-    if target is None:
+    result = form.save(user=request.user, target_id=target_id, model=model, vote_model=vote_model, relation=relation)
+    if result is None:
         return JsonResponse({"error": "Публикация не найдена."}, status=404)
-
-    votes = vote_model.objects.filter(**{relation: target})
-    value = form.cleaned_data["value"]
-    vote, created = votes.get_or_create(user=request.user, defaults={"value": value}, **{relation: target})
-    duplicate = not created and vote.value == value
-    if not created and not duplicate:
-        vote.value = value
-        vote.save(update_fields=["value"])
-
-    result = {"rating": votes.aggregate(total=Sum("value", default=0))["total"], "my_vote": value}
-    if duplicate:
-        result["error"] = "Вы уже поставили эту оценку."
-    return JsonResponse(result, status=409 if duplicate else 200)
+    return JsonResponse(result)
 
 
 @json_post
@@ -62,27 +53,7 @@ def answer_vote(request, answer_id):
 @json_post
 @transaction.atomic
 def correct_answer(request):
-    form = CorrectAnswerForm(request.POST)
+    form = CorrectAnswerForm(request.POST, user=request.user)
     if not form.is_valid():
         return invalid_form(form)
-    question = Question.objects.select_for_update().filter(pk=form.cleaned_data["question_id"]).first()
-    if question is None:
-        return JsonResponse({"error": "Вопрос не найден."}, status=404)
-    if question.author_id != request.user.pk:
-        return JsonResponse({"error": "Правильный ответ может выбрать только автор вопроса."}, status=403)
-
-    answer = question.answers.filter(pk=form.cleaned_data["answer_id"]).first()
-    if answer is None:
-        return JsonResponse({"error": "У этого вопроса нет такого ответа."}, status=404)
-    selected = form.cleaned_data["selected"]
-    previous = question.answers.filter(is_correct=True).exclude(pk=answer.pk)
-    cleared = list(previous.values_list("pk", flat=True)) if selected else []
-    result = {"answer_id": answer.pk, "selected": selected, "cleared": cleared}
-    if answer.is_correct == selected and not cleared:
-        result["error"] = "Эта отметка уже сохранена."
-        return JsonResponse(result, status=409)
-    if cleared:
-        previous.update(is_correct=False)
-    answer.is_correct = selected
-    answer.save(update_fields=["is_correct"])
-    return JsonResponse(result)
+    return JsonResponse(form.save())
