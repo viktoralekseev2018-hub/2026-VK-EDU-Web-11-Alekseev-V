@@ -115,3 +115,10 @@ CELERY_BEAT_SCHEDULE = {
     name: {"task": f"questions.tasks.{name}", "schedule": int(os.getenv("SIDEBAR_REFRESH_SECONDS", "300"))}
     for name in ("refresh_popular_tags", "refresh_best_members")
 }
+
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = os.getenv("EMAIL_HOST", "127.0.0.1")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "1025"))
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "0") == "1"
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "askspace@example.test")
+EMAIL_TIMEOUT = 10

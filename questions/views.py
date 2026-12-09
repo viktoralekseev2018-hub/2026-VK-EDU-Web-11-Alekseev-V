@@ -1,8 +1,10 @@
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
 
 from core.pagination import paginate
+from .tasks import notify_author
 from .forms import AnswerForm, AskForm
 from .models import Answer, Question, Tag
 
@@ -47,7 +49,10 @@ def submit_answer(request, question_id):
     form = AnswerForm(request.POST)
     if form.is_valid():
         answer = form.save(question=item, author=request.user)
-        return redirect(answer.url_on_page(ANSWERS_PER_PAGE))
+        url = answer.url_on_page(ANSWERS_PER_PAGE)
+        link = request.build_absolute_uri(url)
+        transaction.on_commit(lambda: notify_author.delay(answer.pk, link), robust=True)
+        return redirect(url)
     return render_question(request, item, form)
 
 

@@ -35,3 +35,8 @@ docker compose logs -f beat worker
 Для локальной разработки с Python 3.12 создайте окружение, установите зависимости через
 pip install -r requirements.txt и запустите db и redis из Compose. Выполните python manage.py migrate.
 В отдельных терминалах запустите python manage.py runserver, celery -A application worker -l INFO и celery -A application beat -l INFO.
+
+## Почта
+
+После сохранения ответа worker отправляет автору вопроса текст и ссылку на ответ.
+Проверьте письмо в [MailDev](http://localhost:1080/). При локальном запуске поднимите также сервис maildev.
